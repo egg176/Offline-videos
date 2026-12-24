@@ -5,6 +5,9 @@ let currentObjectURL = null;
 let deferredInstallPrompt = null;
 
 const picker = document.querySelector("#videoPicker");
+const linkForm = document.querySelector("#linkForm");
+const videoUrlInput = document.querySelector("#videoUrl");
+const addLinkBtn = document.querySelector("#addLinkBtn");
 const grid = document.querySelector("#videoGrid");
 const emptyState = document.querySelector("#emptyState");
 const countLabel = document.querySelector("#countLabel");
@@ -130,6 +133,62 @@ picker.addEventListener("change", async () => {
   if (added) notify(`${added} video${added === 1 ? "" : "s"} added for offline playback.`);
 });
 searchInput.addEventListener("input", render);
+
+function isYouTubeUrl(url) {
+  return /(^|\.)((youtube\.com)|(youtu\.be))$/i.test(url.hostname);
+}
+
+linkForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const rawUrl = videoUrlInput.value.trim();
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    notify("Enter a valid video link.");
+    return;
+  }
+  if (!["http:", "https:"].includes(url.protocol)) {
+    notify("Only http and https video links are supported.");
+    return;
+  }
+  if (isYouTubeUrl(url)) {
+    notify("YouTube links can't be saved here. Use YouTube's official offline feature where available.");
+    return;
+  }
+
+  addLinkBtn.disabled = true;
+  addLinkBtn.textContent = "Adding…";
+  try {
+    const response = await fetch(url.href, { mode: "cors", credentials: "omit" });
+    if (!response.ok) throw new Error("The video host did not provide the file.");
+    const blob = await response.blob();
+    const type = (response.headers.get("content-type") || blob.type || "").split(";")[0].toLowerCase();
+    const looksLikeVideo = type.startsWith("video/") || /\.(mp4|mov|m4v|webm|ogv)$/i.test(url.pathname);
+    if (!looksLikeVideo) throw new Error("That link doesn't appear to point to a video file.");
+    if (!blob.size) throw new Error("The video file is empty.");
+
+    const fallbackName = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || "video")
+      .replace(/\.(mp4|mov|m4v|webm|ogv)$/i, "");
+    await put({
+      id: crypto.randomUUID(),
+      name: fallbackName || "Saved video",
+      size: blob.size,
+      type: type.startsWith("video/") ? type : "video/mp4",
+      addedAt: Date.now(),
+      blob
+    });
+    videoUrlInput.value = "";
+    await render();
+    notify("Video saved on this device for offline playback.");
+  } catch (error) {
+    notify(error.message || "Couldn't fetch that video. The host may block browser access (CORS).");
+  } finally {
+    addLinkBtn.disabled = false;
+    addLinkBtn.textContent = "Add link";
+  }
+});
+
 document.querySelector("#closePlayer").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => {
   player.pause();

@@ -26,6 +26,14 @@
         <input id="videoPicker" type="file" accept="video/*,.mp4,.mov,.m4v,.webm" multiple hidden>
         <span class="hint">Files stay in this browser on this device.</span>
       </div>
+      <form id="linkForm" class="link-form">
+        <label for="videoUrl">Or paste a direct video-file link</label>
+        <div class="link-row">
+          <input id="videoUrl" type="url" inputmode="url" placeholder="https://example.com/my-video.mp4" autocomplete="url" required>
+          <button class="button secondary" id="addLinkBtn" type="submit">Add link</button>
+        </div>
+        <p class="link-help">Use a direct MP4, WebM, or MOV file URL that you own or are allowed to save. The host must allow browser access (CORS).</p>
+      </form>
     </section>
 
     <section class="library-head">
